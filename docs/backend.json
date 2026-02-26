@@ -1,157 +1,59 @@
 {
   "entities": {
-    "Class": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Class",
-      "type": "object",
-      "description": "Represents a class or course within the attendance management system.",
-      "properties": {
-        "$schema": {
-          "type": "string",
-          "description": "JSON Schema Draft-07 specification.",
-          "format": "uri"
-        },
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the Class entity."
-        },
-        "name": {
-          "type": "string",
-          "description": "The name of the class (e.g., 'Grade 10A Math', 'Physics 101')."
-        },
-        "description": {
-          "type": "string",
-          "description": "A brief description of the class, including its purpose or focus."
-        },
-        "academicYear": {
-          "type": "string",
-          "description": "The academic year this class pertains to (e.g., '2023-2024')."
-        },
-        "isActive": {
-          "type": "boolean",
-          "description": "Indicates if the class is currently active and accepting attendance records."
-        },
-        "createdAt": {
-          "type": "string",
-          "description": "Timestamp when the class record was created.",
-          "format": "date-time"
-        },
-        "updatedAt": {
-          "type": "string",
-          "description": "Timestamp of the last update to the class record.",
-          "format": "date-time"
-        }
-      },
-      "required": [
-        "$schema",
-        "id",
-        "name",
-        "academicYear",
-        "isActive"
-      ]
-    },
     "Student": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Student",
       "type": "object",
-      "description": "Represents a student enrolled in one or more classes.",
+      "description": "Represents a student enrolled in the class.",
       "properties": {
-        "$schema": {
+        "name": {
           "type": "string",
-          "description": "JSON Schema Draft-07 specification.",
-          "format": "uri"
+          "description": "The full name of the student."
         },
-        "id": {
+        "email": {
           "type": "string",
-          "description": "Unique identifier for the Student entity."
-        },
-        "classId": {
-          "type": "string",
-          "description": "Reference to the Class this student belongs to. (Relationship: Class 1:N Student)"
-        },
-        "studentCode": {
-          "type": "string",
-          "description": "A unique, user-friendly code or identifier for the student (e.g., 'S001', '2023-0123')."
-        },
-        "enrollmentDate": {
-          "type": "string",
-          "description": "The date when the student was officially enrolled.",
-          "format": "date"
-        },
-        "notes": {
-          "type": "string",
-          "description": "Any additional notes or comments regarding the student."
-        },
-        "isActive": {
-          "type": "boolean",
-          "description": "Indicates if the student is currently active in the system."
+          "description": "The student's email address.",
+          "format": "email"
         },
         "createdAt": {
           "type": "string",
-          "description": "Timestamp when the student record was created.",
-          "format": "date-time"
-        },
-        "updatedAt": {
-          "type": "string",
-          "description": "Timestamp of the last update to the student record.",
-          "format": "date-time"
+          "format": "date-time",
+          "description": "Timestamp of when the student was added."
         }
       },
       "required": [
-        "$schema",
-        "id",
-        "classId",
-        "studentCode",
-        "enrollmentDate",
-        "isActive"
+        "name",
+        "email",
+        "createdAt"
       ]
     },
     "AttendanceRecord": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "AttendanceRecord",
       "type": "object",
       "description": "Records the attendance status for a student on a specific date.",
       "properties": {
-        "$schema": {
-          "type": "string",
-          "description": "JSON Schema Draft-07 specification.",
-          "format": "uri"
-        },
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the AttendanceRecord entity."
-        },
         "studentId": {
           "type": "string",
-          "description": "Reference to the Student whose attendance is being recorded. (Relationship: Student 1:N AttendanceRecord)"
+          "description": "Reference to the Student."
         },
-        "classId": {
+        "studentName": {
           "type": "string",
-          "description": "Reference to the Class for which attendance is being recorded. (Relationship: Class 1:N AttendanceRecord) This denormalizes data for easier querying related to class analytics."
+          "description": "Denormalized student name for easy display."
         },
         "date": {
           "type": "string",
-          "description": "The specific date for which the attendance is recorded.",
-          "format": "date"
+          "description": "The specific date (YYYY-MM-DD)."
         },
         "status": {
           "type": "string",
-          "description": "The attendance status for the student on the given date ('Present' or 'Absent').",
-          "items": {
-            "type": "string"
-          }
-        },
-        "recordedAt": {
-          "type": "string",
-          "description": "Timestamp when this attendance record was created or last updated.",
-          "format": "date-time"
+          "enum": [
+            "present",
+            "absent"
+          ]
         }
       },
       "required": [
-        "$schema",
-        "id",
         "studentId",
-        "classId",
+        "studentName",
         "date",
         "status"
       ]
@@ -159,57 +61,20 @@
   },
   "auth": {
     "providers": [
-      "password",
-      "anonymous"
+      "password"
     ]
   },
   "firestore": {
     "structure": [
       {
-        "path": "/user_profiles/{userId}",
-        "definition": {
-          "entityName": "UserProfile",
-          "schema": {
-            "$ref": "#/backend/entities/UserProfile"
-          },
-          "description": "Stores user-specific data and their assigned roles (e.g., 'admin', 'teacher') for database access control (DBAC). This collection is used to determine a user's global privileges.",
-          "params": [
-            {
-              "name": "userId",
-              "description": "The Firebase Authentication UID of the user."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/classes/{classId}",
-        "definition": {
-          "entityName": "Class",
-          "schema": {
-            "$ref": "#/backend/entities/Class"
-          },
-          "description": "Top-level collection for all classes. Each document includes a 'members' map (e.g., {uid: 'role'}) to define granular access control for teachers and admins, ensuring Authorization Independence for class-level operations.",
-          "params": [
-            {
-              "name": "classId",
-              "description": "Unique identifier for the Class."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/classes/{classId}/students/{studentId}",
+        "path": "/students/{studentId}",
         "definition": {
           "entityName": "Student",
           "schema": {
             "$ref": "#/backend/entities/Student"
           },
-          "description": "Subcollection of students belonging to a specific class. Each student document includes a denormalized 'classId' and 'classMembers' map (copied from the parent Class) for Authorization Independence.",
+          "description": "Stores all student documents. Accessible only by authenticated users.",
           "params": [
-            {
-              "name": "classId",
-              "description": "The unique identifier of the parent Class."
-            },
             {
               "name": "studentId",
               "description": "Unique identifier for the Student."
@@ -218,22 +83,14 @@
         }
       },
       {
-        "path": "/classes/{classId}/students/{studentId}/attendanceRecords/{attendanceRecordId}",
+        "path": "/attendance/{attendanceRecordId}",
         "definition": {
           "entityName": "AttendanceRecord",
           "schema": {
             "$ref": "#/backend/entities/AttendanceRecord"
           },
-          "description": "Subcollection of attendance records for a specific student within a class. Each document includes denormalized 'classId', 'studentId', and 'classMembers' map (copied from the parent Class) for Authorization Independence. The 'date' field allows for historical queries.",
+          "description": "Stores all attendance records. Accessible only by authenticated users.",
           "params": [
-            {
-              "name": "classId",
-              "description": "The unique identifier of the parent Class."
-            },
-            {
-              "name": "studentId",
-              "description": "The unique identifier of the parent Student."
-            },
             {
               "name": "attendanceRecordId",
               "description": "Unique identifier for the AttendanceRecord."
@@ -241,7 +98,6 @@
           ]
         }
       }
-    ],
-    "reasoning": "The Firestore structure is designed to be secure, scalable, and debuggable, adhering strictly to the core design principles and mandates. The primary goal is to achieve Authorization Independence, thereby eliminating the need for `get()` calls in security rules and enabling robust atomic operations.\n\n**Authorization Independence (Denormalization):**\n1.  **Classes:** Each `Class` document (`/classes/{classId}`) will include a `members` map (e.g., `{'uid1': 'owner', 'uid2': 'teacher'}`). This map explicitly defines which users have access and what their roles are for that specific class. Authorization rules for `Class` documents will directly check `request.auth.uid in resource.data.members`.\n2.  **Students:** Each `Student` document (`/classes/{classId}/students/{studentId}`) will denormalize the `classId` (already part of the path, but useful for queries) and, critically, the `classMembers` map (a copy of the `members` map from its parent `Class`). This means any operation on a student document can be authorized by checking `request.auth.uid in resource.data.classMembers` without needing to fetch the parent `Class` document.\n3.  **Attendance Records:** Similarly, each `AttendanceRecord` document (`/classes/{classId}/students/{studentId}/attendanceRecords/{attendanceRecordId}`) will denormalize the `classId`, `studentId` (already part of the path), and the `classMembers` map from the parent `Class`. Authorization rules will check `request.auth.uid in resource.data.classMembers`.\nThis denormalization strategy ensures that security rules are atomic, simple to write, easy to debug, and performant.\n\n**QAPs (Rules are not Filters):**\n*   **Listing Classes:** Users can query `/classes` with `where('members.' + request.auth.uid, '!=', null)` to retrieve only the classes they are members of. This is a queryable access pattern (QAP) that can leverage Firestore indexes.\n*   **Listing Students for a Class:** Once a user is authorized for a specific `classId`, they can list students via `/classes/{classId}/students`. The security rules will check the denormalized `classMembers` map on each `Student` document, ensuring only authorized users can see the students within that class. The `classId` in the path acts as an implicit filter.\n*   **Listing Attendance Records (History):** To provide a \"day by day absent list history,\" the structure allows querying `/classes/{classId}/students/{studentId}/attendanceRecords`. Users can then apply filters like `where('date', '==', 'YYYY-MM-DD').where('status', '==', 'Absent')`. The security rules will check the denormalized `classMembers` on each `AttendanceRecord` document. For aggregated absent lists across a class, a `collectionGroup` query on `attendanceRecords` filtered by `classId`, `date`, and `status` would be efficient, provided `classMembers` is also denormalized at the `attendanceRecords` level for authorization. The explicit `date` field in `AttendanceRecord` facilitates historical queries directly.\n\n**Structural Segregation:** All documents within a given collection or subcollection (`/classes`, `/students`, `/attendanceRecords`) share a homogeneous security posture, simplifying rule sets. For instance, all `Student` documents under a specific `Class` are managed by the same set of authorized `classMembers`."
+    ]
   }
 }

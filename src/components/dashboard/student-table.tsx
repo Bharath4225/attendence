@@ -1,6 +1,9 @@
 'use client';
 
 import * as React from 'react';
+import { z } from 'zod';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import {
   Table,
   TableBody,
@@ -17,7 +20,7 @@ import {
   CardDescription,
   CardFooter,
 } from '@/components/ui/card';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -29,6 +32,7 @@ import {
   DialogTitle,
   DialogDescription,
   DialogFooter,
+  DialogClose,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import {
@@ -36,33 +40,50 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
 import {
   MoreHorizontal,
   PlusCircle,
   Award,
   AlertTriangle,
   Sparkles,
-  Edit,
   Trash,
   Loader,
 } from 'lucide-react';
-
+import { format } from 'date-fns';
+import { collection, serverTimestamp, writeBatch, doc } from 'firebase/firestore';
 import type { StudentWithStats } from '@/lib/types';
-import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { getAttendanceSummaryAction } from '@/lib/actions';
 import { useToast } from '@/hooks/use-toast';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
+import {
+  useFirestore,
+  addDocumentNonBlocking,
+  deleteDocumentNonBlocking,
+} from '@/firebase';
 
 type StudentTableProps = {
   students: StudentWithStats[];
+  isLoading: boolean;
 };
 
 type AttendanceState = {
   [studentId: string]: 'present' | 'absent' | 'unmarked';
 };
+
+const addStudentSchema = z.object({
+  name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
+  email: z.string().email({ message: 'Please enter a valid email.' }),
+});
 
 function AddStudentDialog({
   open,
@@ -71,6 +92,30 @@ function AddStudentDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const firestore = useFirestore();
+  const { toast } = useToast();
+  const form = useForm<z.infer<typeof addStudentSchema>>({
+    resolver: zodResolver(addStudentSchema),
+    defaultValues: { name: '', email: '' },
+  });
+
+  async function onSubmit(values: z.infer<typeof addStudentSchema>) {
+    if (!firestore) return;
+
+    const studentCollection = collection(firestore, 'students');
+    addDocumentNonBlocking(studentCollection, {
+      ...values,
+      createdAt: serverTimestamp(),
+    });
+
+    toast({
+      title: 'Student Added',
+      description: `${values.name} has been added.`,
+    });
+    form.reset();
+    onOpenChange(false);
+  }
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
@@ -80,32 +125,66 @@ function AddStudentDialog({
             Enter the details for the new student.
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-4 py-4">
-          <div className="grid grid-cols-4 items-center gap-4">
-            <Label htmlFor="name" className="text-right">
-              Name
-            </Label>
-            <Input id="name" className="col-span-3" />
-          </div>
-          <div className="grid grid-cols-4 items-center gap-4">
-            <Label htmlFor="email" className="text-right">
-              Email
-            </Label>
-            <Input id="email" type="email" className="col-span-3" />
-          </div>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button type="submit">Add Student</Button>
-        </DialogFooter>
+        <Form {...form}>
+          <form
+            onSubmit={form.handleSubmit(onSubmit)}
+            className="grid gap-4 py-4"
+          >
+            <FormField
+              control={form.control}
+              name="name"
+              render={({ field }) => (
+                <FormItem className="grid grid-cols-4 items-center gap-4">
+                  <FormLabel className="text-right">Name</FormLabel>
+                  <FormControl>
+                    <Input {...field} className="col-span-3" />
+                  </FormControl>
+                  <FormMessage className="col-span-4 col-start-2" />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="email"
+              render={({ field }) => (
+                <FormItem className="grid grid-cols-4 items-center gap-4">
+                  <FormLabel className="text-right">Email</FormLabel>
+                  <FormControl>
+                    <Input {...field} className="col-span-3" />
+                  </FormControl>
+                  <FormMessage className="col-span-4 col-start-2" />
+                </FormItem>
+              )}
+            />
+            <DialogFooter>
+              <DialogClose asChild>
+                <Button type="button" variant="outline">
+                  Cancel
+                </Button>
+              </DialogClose>
+              <Button type="submit" disabled={form.formState.isSubmitting}>
+                {form.formState.isSubmitting && (
+                  <Loader className="mr-2 animate-spin" />
+                )}
+                Add Student
+              </Button>
+            </DialogFooter>
+          </form>
+        </Form>
       </DialogContent>
     </Dialog>
   );
 }
 
-function AiSummaryDialog({ student, open, onOpenChange }: { student: StudentWithStats, open: boolean, onOpenChange: (open: boolean) => void }) {
+function AiSummaryDialog({
+  student,
+  open,
+  onOpenChange,
+}: {
+  student: StudentWithStats;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const [summary, setSummary] = React.useState('');
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState('');
@@ -120,19 +199,20 @@ function AiSummaryDialog({ student, open, onOpenChange }: { student: StudentWith
         totalPresentDays: student.presentDays,
         totalAbsentDays: student.absentDays,
         totalWorkingDays: student.totalWorkingDays,
-        period: "this month"
-      }).then(result => {
-        if(result.success) {
-          setSummary(result.summary);
-        } else {
-          setError(result.error || 'An unknown error occurred.');
-        }
-      }).finally(() => {
-        setLoading(false);
-      });
+        period: 'the recorded period',
+      })
+        .then((result) => {
+          if (result.success) {
+            setSummary(result.summary);
+          } else {
+            setError(result.error || 'An unknown error occurred.');
+          }
+        })
+        .finally(() => {
+          setLoading(false);
+        });
     }
   }, [open, student]);
-
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -154,60 +234,44 @@ function AiSummaryDialog({ student, open, onOpenChange }: { student: StudentWith
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  )
-}
-
-function StudentActions({ student }: { student: StudentWithStats }) {
-  const [isSummaryOpen, setIsSummaryOpen] = React.useState(false);
-
-  return (
-    <>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" className="h-8 w-8 p-0">
-            <span className="sr-only">Open menu</span>
-            <MoreHorizontal className="h-4 w-4" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuLabel>Actions</DropdownMenuLabel>
-          <DropdownMenuItem onClick={() => setIsSummaryOpen(true)}>
-            <Sparkles className="mr-2 h-4 w-4" />
-            <span>AI Summary</span>
-          </DropdownMenuItem>
-          <DropdownMenuItem>
-            <Edit className="mr-2 h-4 w-4" />
-            <span>Edit</span>
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem className="text-destructive">
-            <Trash className="mr-2 h-4 w-4" />
-            <span>Delete</span>
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      {isSummaryOpen && <AiSummaryDialog student={student} open={isSummaryOpen} onOpenChange={setIsSummaryOpen} />}
-    </>
   );
 }
 
-export default function StudentTable({ students }: StudentTableProps) {
+export default function StudentTable({ students, isLoading }: StudentTableProps) {
   const [isAddStudentOpen, setIsAddStudentOpen] = React.useState(false);
-  const [attendance, setAttendance] = React.useState<AttendanceState>(() =>
-    students.reduce((acc, student) => {
-      acc[student.id] = 'unmarked';
-      return acc;
-    }, {} as AttendanceState)
-  );
-  const { toast } = useToast();
+  const [attendance, setAttendance] = React.useState<AttendanceState>({});
+  const [submitting, setSubmitting] = React.useState(false);
+  const [
+    selectedStudentForSummary,
+    setSelectedStudentForSummary,
+  ] = React.useState<StudentWithStats | null>(null);
 
-  const handleAttendanceChange = (studentId: string, status: 'present' | 'absent') => {
+  const { toast } = useToast();
+  const firestore = useFirestore();
+
+  React.useEffect(() => {
+    setAttendance(
+      students.reduce((acc, student) => {
+        acc[student.id] = 'unmarked';
+        return acc;
+      }, {} as AttendanceState)
+    );
+  }, [students]);
+
+  const handleAttendanceChange = (
+    studentId: string,
+    status: 'present' | 'absent'
+  ) => {
     setAttendance((prev) => ({ ...prev, [studentId]: status }));
   };
 
-  const handleSubmit = () => {
-    const unmarkedStudents = Object.values(attendance).filter(s => s === 'unmarked').length;
-    if (unmarkedStudents > 0) {
+  const handleSubmit = async () => {
+    if (!firestore) return;
+
+    const unmarkedCount = Object.values(attendance).filter(
+      (s) => s === 'unmarked'
+    ).length;
+    if (unmarkedCount > 0) {
       toast({
         variant: 'destructive',
         title: 'Incomplete Attendance',
@@ -215,12 +279,40 @@ export default function StudentTable({ students }: StudentTableProps) {
       });
       return;
     }
-    
-    console.log('Submitted Attendance:', attendance);
-    toast({
-      title: 'Attendance Submitted',
-      description: 'The attendance for today has been recorded successfully.',
+
+    setSubmitting(true);
+    const date = format(new Date(), 'yyyy-MM-dd');
+    const batch = writeBatch(firestore);
+
+    students.forEach((student) => {
+      const status = attendance[student.id];
+      if (status !== 'unmarked') {
+        const newRecordRef = doc(collection(firestore, 'attendance')); // Auto-generate ID
+        batch.set(newRecordRef, {
+          studentId: student.id,
+          studentName: student.name,
+          date: date,
+          status: status,
+        });
+      }
     });
+
+    try {
+      await batch.commit();
+      toast({
+        title: 'Attendance Submitted',
+        description: 'The attendance for today has been recorded successfully.',
+      });
+    } catch (error: any) {
+      console.error('Error submitting attendance:', error);
+      toast({
+        variant: 'destructive',
+        title: 'Submission Failed',
+        description: 'Could not save attendance records.',
+      });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const today = new Date().toLocaleDateString('en-US', {
@@ -237,9 +329,7 @@ export default function StudentTable({ students }: StudentTableProps) {
           <div className="flex items-center justify-between">
             <div>
               <CardTitle>Daily Attendance</CardTitle>
-              <CardDescription>
-                Mark attendance for {today}
-              </CardDescription>
+              <CardDescription>Mark attendance for {today}</CardDescription>
             </div>
             <Button size="sm" onClick={() => setIsAddStudentOpen(true)}>
               <PlusCircle className="mr-2" />
@@ -261,22 +351,24 @@ export default function StudentTable({ students }: StudentTableProps) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {students.map((student) => {
-                  const avatar = PlaceHolderImages.find(
-                    (img) => img.id === student.avatarId
-                  );
-                  return (
+                {isLoading ? (
+                  <TableRow>
+                    <TableCell colSpan={4} className="h-48 text-center">
+                      <Loader className="mx-auto animate-spin text-primary" />
+                    </TableCell>
+                  </TableRow>
+                ) : students.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={4} className="h-48 text-center">
+                      No students found. Add a student to get started.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  students.map((student) => (
                     <TableRow key={student.id}>
                       <TableCell>
                         <div className="flex items-center gap-3">
                           <Avatar>
-                            {avatar && (
-                              <AvatarImage
-                                src={avatar.imageUrl}
-                                alt={avatar.description}
-                                data-ai-hint={avatar.imageHint}
-                              />
-                            )}
                             <AvatarFallback>
                               {student.name.charAt(0)}
                             </AvatarFallback>
@@ -291,26 +383,39 @@ export default function StudentTable({ students }: StudentTableProps) {
                       </TableCell>
                       <TableCell className="text-center">
                         <RadioGroup
-                          defaultValue={attendance[student.id]}
+                          value={attendance[student.id] || 'unmarked'}
                           onValueChange={(value: 'present' | 'absent') =>
                             handleAttendanceChange(student.id, value)
                           }
                           className="flex justify-center gap-4"
                         >
                           <div className="flex items-center space-x-2">
-                            <RadioGroupItem value="present" id={`present-${student.id}`} />
-                            <Label htmlFor={`present-${student.id}`}>Present</Label>
+                            <RadioGroupItem
+                              value="present"
+                              id={`present-${student.id}`}
+                            />
+                            <Label htmlFor={`present-${student.id}`}>
+                              Present
+                            </Label>
                           </div>
                           <div className="flex items-center space-x-2">
-                            <RadioGroupItem value="absent" id={`absent-${student.id}`} />
-                            <Label htmlFor={`absent-${student.id}`}>Absent</Label>
+                            <RadioGroupItem
+                              value="absent"
+                              id={`absent-${student.id}`}
+                            />
+                            <Label htmlFor={`absent-${student.id}`}>
+                              Absent
+                            </Label>
                           </div>
                         </RadioGroup>
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-2">
                           {student.attendancePercentage >= 95 && (
-                            <Badge variant="secondary" className="bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300">
+                            <Badge
+                              variant="secondary"
+                              className="bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300"
+                            >
                               <Award className="mr-1" />
                               Consistent
                             </Badge>
@@ -327,21 +432,71 @@ export default function StudentTable({ students }: StudentTableProps) {
                         </div>
                       </TableCell>
                       <TableCell>
-                        <StudentActions student={student} />
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" className="h-8 w-8 p-0">
+                              <span className="sr-only">Open menu</span>
+                              <MoreHorizontal className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                            <DropdownMenuItem
+                              onClick={() =>
+                                setSelectedStudentForSummary(student)
+                              }
+                            >
+                              <Sparkles className="mr-2 h-4 w-4" />
+                              <span>AI Summary</span>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              className="text-destructive"
+                              onClick={() => {
+                                if (
+                                  confirm(`Delete ${student.name}?`) &&
+                                  firestore
+                                ) {
+                                  deleteDocumentNonBlocking(
+                                    doc(firestore, 'students', student.id)
+                                  );
+                                }
+                              }}
+                            >
+                              <Trash className="mr-2 h-4 w-4" />
+                              <span>Delete</span>
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </TableCell>
                     </TableRow>
-                  );
-                })}
+                  ))
+                )}
               </TableBody>
             </Table>
             <ScrollBar orientation="vertical" />
           </ScrollArea>
         </CardContent>
         <CardFooter className="justify-end border-t pt-6">
-          <Button onClick={handleSubmit}>Submit Attendance</Button>
+          <Button
+            onClick={handleSubmit}
+            disabled={submitting || isLoading || students.length === 0}
+          >
+            {submitting && <Loader className="mr-2 animate-spin" />}
+            Submit Attendance
+          </Button>
         </CardFooter>
       </Card>
-      <AddStudentDialog open={isAddStudentOpen} onOpenChange={setIsAddStudentOpen} />
+      <AddStudentDialog
+        open={isAddStudentOpen}
+        onOpenChange={setIsAddStudentOpen}
+      />
+      {selectedStudentForSummary && (
+        <AiSummaryDialog
+          student={selectedStudentForSummary}
+          open={!!selectedStudentForSummary}
+          onOpenChange={() => setSelectedStudentForSummary(null)}
+        />
+      )}
     </>
   );
 }

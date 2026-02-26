@@ -1,6 +1,13 @@
 'use client';
 
-import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip } from 'recharts';
+import {
+  Bar,
+  BarChart,
+  ResponsiveContainer,
+  XAxis,
+  YAxis,
+  Tooltip,
+} from 'recharts';
 import {
   Card,
   CardContent,
@@ -44,6 +51,7 @@ export default function AttendanceChart({ data }: AttendanceChartProps) {
             <BarChart
               accessibilityLayer
               data={data}
+              layout="vertical"
               margin={{
                 top: 20,
                 right: 20,
@@ -51,21 +59,26 @@ export default function AttendanceChart({ data }: AttendanceChartProps) {
                 left: 20,
               }}
             >
-              <XAxis
+              <YAxis
                 dataKey="name"
+                type="category"
                 stroke="#888888"
                 fontSize={12}
                 tickLine={false}
                 axisLine={false}
               />
-              <YAxis
+              <XAxis
+                type="number"
                 stroke="#888888"
                 fontSize={12}
                 tickLine={false}
                 axisLine={false}
                 tickFormatter={(value) => `${value}`}
               />
-              <Tooltip cursor={{ fill: 'hsl(var(--muted))' }} content={<ChartTooltipContent />} />
+              <Tooltip
+                cursor={{ fill: 'hsl(var(--muted))' }}
+                content={<ChartTooltipContent />}
+              />
               <Bar dataKey="value" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
