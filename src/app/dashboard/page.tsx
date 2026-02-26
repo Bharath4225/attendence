@@ -30,6 +30,9 @@ export default function DashboardPage() {
   const studentsWithStats: StudentWithStats[] = useMemo(() => {
     if (!students || !attendanceRecords) return [];
 
+    // Calculate the total number of unique days that attendance has been recorded across the entire class.
+    const uniqueDays = [...new Set(attendanceRecords.map(rec => rec.date))].length;
+
     return students.map((student) => {
       const studentAttendance = attendanceRecords.filter(
         (a) => a.studentId === student.id
@@ -37,14 +40,16 @@ export default function DashboardPage() {
       const presentDays = studentAttendance.filter(
         (a) => a.status === 'present'
       ).length;
-      const absentDays = studentAttendance.filter(
-        (a) => a.status === 'absent'
-      ).length;
 
-      const totalRecordedDays = studentAttendance.length;
+      // Use the class-wide unique days for a more accurate percentage.
+      // If a student was added recently, their percentage won't be unfairly skewed.
+      const totalWorkingDays = uniqueDays > 0 ? uniqueDays : studentAttendance.length;
+      const absentDays = totalWorkingDays - presentDays;
+
+
       const attendancePercentage =
-        totalRecordedDays > 0
-          ? Math.round((presentDays / totalRecordedDays) * 100)
+        totalWorkingDays > 0
+          ? Math.round((presentDays / totalWorkingDays) * 100)
           : 0;
 
       return {
@@ -52,7 +57,7 @@ export default function DashboardPage() {
         presentDays,
         absentDays,
         attendancePercentage,
-        totalWorkingDays: totalRecordedDays, // Use recorded days as total for stats
+        totalWorkingDays, // This now reflects class-wide days
       };
     });
   }, [students, attendanceRecords]);
@@ -74,23 +79,25 @@ export default function DashboardPage() {
       (sum, s) => sum + s.presentDays,
       0
     );
-    const totalWorkingDaysAllStudents = studentsWithStats.reduce(
-      (sum, s) => sum + s.totalWorkingDays,
-      0
+    // Sum of total working days for each student
+    const totalPossibleAttendanceSlots = studentsWithStats.reduce(
+        (sum, s) => sum + s.totalWorkingDays,
+        0
     );
-    const totalAbsent = totalWorkingDaysAllStudents - totalPresent;
+
+    const totalAbsent = totalPossibleAttendanceSlots - totalPresent;
 
     const classStats = {
       totalStudents: studentsWithStats.length,
       averageAttendance:
-        totalWorkingDaysAllStudents > 0
-          ? Math.round((totalPresent / totalWorkingDaysAllStudents) * 100)
+        totalPossibleAttendanceSlots > 0
+          ? Math.round((totalPresent / totalPossibleAttendanceSlots) * 100)
           : 0,
       consistentStudents: studentsWithStats.filter(
         (s) => s.attendancePercentage >= 95
       ).length,
       atRiskStudents: studentsWithStats.filter(
-        (s) => s.attendancePercentage < 70
+        (s) => s.attendancePercentage < 75
       ).length,
     };
 

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import React, { useEffect } from 'react';
-import { Home, History, Settings, LogOut, User } from 'lucide-react';
+import { Home, History, Settings, LogOut, User, AlertTriangle } from 'lucide-react';
 import {
   Sidebar,
   SidebarContent,
@@ -67,6 +67,7 @@ export default function DashboardLayout({
 
   const getPageTitle = () => {
     if (pathname.includes('/history')) return 'Attendance History';
+    if (pathname.includes('/at-risk')) return 'At-Risk Students';
     return 'Dashboard';
   }
 
@@ -102,6 +103,19 @@ export default function DashboardLayout({
                   <Link href="/dashboard/history">
                     <History />
                     <span>History</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  asChild
+                  tooltip="At-Risk Students"
+                  isActive={pathname === '/dashboard/at-risk'}
+                  className="font-semibold"
+                >
+                  <Link href="/dashboard/at-risk">
+                    <AlertTriangle />
+                    <span>At-Risk</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -160,14 +174,16 @@ export default function DashboardLayout({
             </SidebarMenu>
           </SidebarFooter>
         </Sidebar>
-        <SidebarInset>
+        <SidebarInset className="flex flex-col">
           <header className="sticky top-0 z-10 flex h-16 items-center gap-4 border-b bg-background/80 px-4 backdrop-blur-sm sm:px-6">
             <SidebarTrigger className="flex md:hidden" />
             <div className="flex-1">
               <h1 className="text-xl font-semibold font-headline">{getPageTitle()}</h1>
             </div>
           </header>
-          {children}
+          <div className="flex-1 overflow-y-auto">
+            {children}
+          </div>
         </SidebarInset>
       </SidebarProvider>
     </AuthGuard>

@@ -59,7 +59,7 @@ export default function Overview({ stats }: OverviewProps) {
         </CardHeader>
         <CardContent>
           <div className="text-2xl font-bold">+{stats.atRiskStudents}</div>
-          <p className="text-xs text-muted-foreground">below 70% attendance</p>
+          <p className="text-xs text-muted-foreground">below 75% attendance</p>
         </CardContent>
       </Card>
     </div>
