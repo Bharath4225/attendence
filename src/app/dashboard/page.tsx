@@ -37,13 +37,17 @@ export default function DashboardPage() {
       const studentAttendance = attendanceRecords.filter(
         (a) => a.studentId === student.id
       );
-      const presentDays = studentAttendance.filter(
-        (a) => a.status === 'present'
-      ).length;
+      
+      // Count unique present days to avoid inflation from duplicate records.
+      const presentDays = new Set(
+        studentAttendance
+          .filter((a) => a.status === 'present')
+          .map((r) => r.date)
+      ).size;
 
       // Use the class-wide unique days for a more accurate percentage.
       // If a student was added recently, their percentage won't be unfairly skewed.
-      const totalWorkingDays = uniqueDays > 0 ? uniqueDays : studentAttendance.length;
+      const totalWorkingDays = uniqueDays > 0 ? uniqueDays : new Set(studentAttendance.map(r => r.date)).size;
       const absentDays = totalWorkingDays - presentDays;
 
 

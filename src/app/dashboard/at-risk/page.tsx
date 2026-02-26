@@ -51,12 +51,14 @@ export default function AtRiskPage() {
       const studentAttendance = attendanceRecords.filter(
         (a) => a.studentId === student.id
       );
-      const presentDays = studentAttendance.filter(
-        (a) => a.status === 'present'
-      ).length;
+      const presentDays = new Set(
+        studentAttendance
+          .filter((a) => a.status === 'present')
+          .map((r) => r.date)
+      ).size;
       
       // Consider total unique days records were taken for attendance percentage
-      const totalWorkingDays = uniqueDays > 0 ? uniqueDays : studentAttendance.length;
+      const totalWorkingDays = uniqueDays > 0 ? uniqueDays : new Set(studentAttendance.map(rec => rec.date)).size;
       const absentDays = totalWorkingDays - presentDays;
       
       const attendancePercentage =

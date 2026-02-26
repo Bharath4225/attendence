@@ -287,8 +287,10 @@ export default function StudentTable({ students, isLoading }: StudentTableProps)
     students.forEach((student) => {
       const status = attendance[student.id];
       if (status !== 'unmarked') {
-        const newRecordRef = doc(collection(firestore, 'attendance')); // Auto-generate ID
-        batch.set(newRecordRef, {
+        // Use a predictable document ID to either create or overwrite the record for the day.
+        const docId = `${student.id}_${date}`;
+        const recordRef = doc(firestore, 'attendance', docId);
+        batch.set(recordRef, {
           studentId: student.id,
           studentName: student.name,
           date: date,
