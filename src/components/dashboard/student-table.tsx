@@ -15,6 +15,7 @@ import {
   CardHeader,
   CardTitle,
   CardDescription,
+  CardFooter,
 } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -52,6 +53,8 @@ import {
 import type { StudentWithStats } from '@/lib/types';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { getAttendanceSummaryAction } from '@/lib/actions';
+import { useToast } from '@/hooks/use-toast';
+import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 
 type StudentTableProps = {
   students: StudentWithStats[];
@@ -196,9 +199,28 @@ export default function StudentTable({ students }: StudentTableProps) {
       return acc;
     }, {} as AttendanceState)
   );
+  const { toast } = useToast();
 
   const handleAttendanceChange = (studentId: string, status: 'present' | 'absent') => {
     setAttendance((prev) => ({ ...prev, [studentId]: status }));
+  };
+
+  const handleSubmit = () => {
+    const unmarkedStudents = Object.values(attendance).filter(s => s === 'unmarked').length;
+    if (unmarkedStudents > 0) {
+      toast({
+        variant: 'destructive',
+        title: 'Incomplete Attendance',
+        description: `Please mark attendance for all ${students.length} students.`,
+      });
+      return;
+    }
+    
+    console.log('Submitted Attendance:', attendance);
+    toast({
+      title: 'Attendance Submitted',
+      description: 'The attendance for today has been recorded successfully.',
+    });
   };
 
   const today = new Date().toLocaleDateString('en-US', {
@@ -210,7 +232,7 @@ export default function StudentTable({ students }: StudentTableProps) {
 
   return (
     <>
-      <Card className="h-full">
+      <Card className="h-full flex flex-col">
         <CardHeader>
           <div className="flex items-center justify-between">
             <div>
@@ -225,93 +247,99 @@ export default function StudentTable({ students }: StudentTableProps) {
             </Button>
           </div>
         </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Student</TableHead>
-                <TableHead className="text-center">Today's Status</TableHead>
-                <TableHead className="text-right">Attendance %</TableHead>
-                <TableHead>
-                  <span className="sr-only">Actions</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {students.map((student) => {
-                const avatar = PlaceHolderImages.find(
-                  (img) => img.id === student.avatarId
-                );
-                return (
-                  <TableRow key={student.id}>
-                    <TableCell>
-                      <div className="flex items-center gap-3">
-                        <Avatar>
-                          {avatar && (
-                            <AvatarImage
-                              src={avatar.imageUrl}
-                              alt={avatar.description}
-                              data-ai-hint={avatar.imageHint}
-                            />
-                          )}
-                          <AvatarFallback>
-                            {student.name.charAt(0)}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div>
-                          <div className="font-medium">{student.name}</div>
-                          <div className="text-sm text-muted-foreground">
-                            {student.email}
+        <CardContent className="flex-grow overflow-hidden">
+          <ScrollArea className="h-full">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Student</TableHead>
+                  <TableHead className="text-center">Today's Status</TableHead>
+                  <TableHead className="text-right">Attendance %</TableHead>
+                  <TableHead>
+                    <span className="sr-only">Actions</span>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {students.map((student) => {
+                  const avatar = PlaceHolderImages.find(
+                    (img) => img.id === student.avatarId
+                  );
+                  return (
+                    <TableRow key={student.id}>
+                      <TableCell>
+                        <div className="flex items-center gap-3">
+                          <Avatar>
+                            {avatar && (
+                              <AvatarImage
+                                src={avatar.imageUrl}
+                                alt={avatar.description}
+                                data-ai-hint={avatar.imageHint}
+                              />
+                            )}
+                            <AvatarFallback>
+                              {student.name.charAt(0)}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div>
+                            <div className="font-medium">{student.name}</div>
+                            <div className="text-sm text-muted-foreground">
+                              {student.email}
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-center">
-                      <RadioGroup
-                        defaultValue={attendance[student.id]}
-                        onValueChange={(value: 'present' | 'absent') =>
-                          handleAttendanceChange(student.id, value)
-                        }
-                        className="flex justify-center gap-4"
-                      >
-                        <div className="flex items-center space-x-2">
-                          <RadioGroupItem value="present" id={`present-${student.id}`} />
-                          <Label htmlFor={`present-${student.id}`}>Present</Label>
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <RadioGroup
+                          defaultValue={attendance[student.id]}
+                          onValueChange={(value: 'present' | 'absent') =>
+                            handleAttendanceChange(student.id, value)
+                          }
+                          className="flex justify-center gap-4"
+                        >
+                          <div className="flex items-center space-x-2">
+                            <RadioGroupItem value="present" id={`present-${student.id}`} />
+                            <Label htmlFor={`present-${student.id}`}>Present</Label>
+                          </div>
+                          <div className="flex items-center space-x-2">
+                            <RadioGroupItem value="absent" id={`absent-${student.id}`} />
+                            <Label htmlFor={`absent-${student.id}`}>Absent</Label>
+                          </div>
+                        </RadioGroup>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex items-center justify-end gap-2">
+                          {student.attendancePercentage >= 95 && (
+                            <Badge variant="secondary" className="bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300">
+                              <Award className="mr-1" />
+                              Consistent
+                            </Badge>
+                          )}
+                          {student.attendancePercentage < 70 && (
+                            <Badge variant="destructive">
+                              <AlertTriangle className="mr-1" />
+                              At Risk
+                            </Badge>
+                          )}
+                          <span className="font-semibold">
+                            {student.attendancePercentage}%
+                          </span>
                         </div>
-                        <div className="flex items-center space-x-2">
-                          <RadioGroupItem value="absent" id={`absent-${student.id}`} />
-                          <Label htmlFor={`absent-${student.id}`}>Absent</Label>
-                        </div>
-                      </RadioGroup>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        {student.attendancePercentage >= 95 && (
-                          <Badge variant="secondary" className="bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300">
-                            <Award className="mr-1" />
-                            Consistent
-                          </Badge>
-                        )}
-                        {student.attendancePercentage < 70 && (
-                          <Badge variant="destructive">
-                            <AlertTriangle className="mr-1" />
-                            At Risk
-                          </Badge>
-                        )}
-                        <span className="font-semibold">
-                          {student.attendancePercentage}%
-                        </span>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <StudentActions student={student} />
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
+                      </TableCell>
+                      <TableCell>
+                        <StudentActions student={student} />
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+            <ScrollBar orientation="vertical" />
+          </ScrollArea>
         </CardContent>
+        <CardFooter className="justify-end border-t pt-6">
+          <Button onClick={handleSubmit}>Submit Attendance</Button>
+        </CardFooter>
       </Card>
       <AddStudentDialog open={isAddStudentOpen} onOpenChange={setIsAddStudentOpen} />
     </>
